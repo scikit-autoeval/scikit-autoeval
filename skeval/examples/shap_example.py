@@ -21,7 +21,10 @@ def run_shap_eval(verbose=False):
     neurology = pd.read_csv("./skeval/datasets/neurologia-controle-alzheimerLabel.csv")
 
     x_geriatria, y_geriatria = geriatrics.drop(columns=["Alzheimer"]), geriatrics["Alzheimer"]
-    x_neurologia = neurology.drop(columns=["Alzheimer"])
+    x_neurologia, y_neurologia = (
+        neurology.drop(columns=["Alzheimer"]),
+        neurology["Alzheimer"],
+    )
 
     # Define pipeline
     model = make_pipeline(KNNImputer(n_neighbors=5), XGBClassifier())
@@ -48,8 +51,8 @@ def run_shap_eval(verbose=False):
     # =====================================
     # 7. Compute real and CV performance
     # =====================================
-    train_data = X1, y1
-    test_data = X2, y2
+    train_data = x_geriatria, y_geriatria
+    test_data = x_neurologia, y_neurologia
     scores_dict = get_cv_and_real_scores(
         model=model, scorers=scorers, train_data=train_data, test_data=test_data
     )

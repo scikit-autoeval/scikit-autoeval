@@ -6,6 +6,5 @@ skeval
 
    evaluators/index
    base
-   metrics
    utils
    examples

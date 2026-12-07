@@ -1,5 +1,7 @@
 # Authors: The scikit-autoeval developers
 # SPDX-License-Identifier: BSD-3-Clause
+from __future__ import annotations
+
 from typing import Any, Callable, Dict, Mapping, Optional, Tuple, Union, Sequence, cast
 
 import shap

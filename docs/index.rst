@@ -29,8 +29,6 @@ Module structure and relationships
    evaluator encapsulates a strategy for estimating metrics without target
    labels and follows a common pattern: `fit()` to prepare the evaluator and
    `estimate()` to apply it on the target dataset.
-- `skeval.metrics`: utility functions and scorer wrappers that standardize
-   metric calculation and comparison.
 - `skeval.utils`: helper utilities such as `get_cv_and_real_scores` and
    `print_comparison`, used in examples and for validating evaluator output.
 - `skeval.examples`: example scripts showing end-to-end flows for each
