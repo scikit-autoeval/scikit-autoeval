@@ -94,6 +94,23 @@ Basic usage with the confidence threshold evaluator:
                     estimated,
                     scores_dict["real_scores"])
 
+Reproducible Dataset-Shift Benchmark
+------------------------------------
+Run the minimal benchmark from the repository root:
+
+.. code-block:: bash
+
+   python -m benchmarks.benchmark_dataset_shift
+
+The script uses the bundled, preprocessed school-dropout cohorts from 2008 and
+2014, trains on 2008, and estimates performance on 2014. It compares all five
+implemented evaluators with source-domain cross-validation and labeled target
+performance. Target labels are used only to report the real scores and absolute
+estimation errors; they are not passed to the evaluators. The benchmark uses
+fixed random seeds and makes no network requests. Results are illustrative:
+the cohorts are small and the estimates are heuristic, not replacements for
+evaluation against eventual target labels.
+
 Dependencies
 ------------
 Minimum versions (see ``pyproject.toml`` for full list):
