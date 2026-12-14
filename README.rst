@@ -108,7 +108,7 @@ cohort and estimates performance on the Neurology cohort. Both datasets share
 18 features and the same binary Alzheimer classification task, but represent
 different patient populations. The positive-label rate is approximately 72%
 in Geriatrics and 54% in Neurology, making this a practical example of
-population shift (``\citep{silva2022automatic}``).
+population shift (`Silva & Veloso, 2022 <silva-veloso-2022_>`_).
 
 The script compares all five implemented evaluators with source-domain
 cross-validation and labeled target performance. Missing feature values are
@@ -142,26 +142,13 @@ If you use scikit-autoeval in academic work, please cite the underlying techniqu
 
 Example key references:
 
-.. code-block:: text
+* Guillory et al. (2021) – Predicting with confidence on unseen distributions.
+* Deng et al. (2021) – Are labels always necessary for classifier accuracy evaluation?
+* Madani et al. (2004) – Co-validation: Using model disagreement on unlabeled data to validate classification algorithms.
 
-   Guillory et al. (2021) – Predicting with confidence on unseen distributions.
-   Deng et al. (2021) – Are labels always necessary for classifier accuracy evaluation?
-   Madani et al. (2004) – Co-validation: Using model disagreement on unlabeled data to validate classification algorithms.
-   Silva & Veloso (2022) – Automatic model evaluation using feature importance patterns on unlabeled data.
+.. _silva-veloso-2022:
 
-The BibTeX entry for Silva and Veloso (2022):
-
-.. code-block:: bibtex
-
-   @inproceedings{silva2022automatic,
-     title={Automatic Model Evaluation using Feature Importance Patterns on Unlabeled Data},
-     author={Silva, Ismael Santana and Veloso, Adriano},
-     booktitle={2022 International Joint Conference on Neural Networks (IJCNN)},
-     pages={1--8},
-     year={2022},
-     organization={IEEE},
-     doi={10.1109/IJCNN55064.2022.9892649}
-   }
+* Silva & Veloso (2022) – Automatic model evaluation using feature importance patterns on unlabeled data.
 
 Contributing
 ------------
