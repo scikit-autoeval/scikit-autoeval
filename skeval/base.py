@@ -1,10 +1,13 @@
 # Authors: The scikit-autoeval developers
 # SPDX-License-Identifier: BSD-3-Clause
+from abc import ABC, abstractmethod
 from typing import Any, Callable, Dict, List, Mapping, Union
+
+from sklearn.base import BaseEstimator
 from sklearn.metrics import accuracy_score
 
 
-class BaseEvaluator:
+class BaseEvaluator(BaseEstimator, ABC):
     """
     Base abstract class for all evaluators in scikit-autoeval.
 
@@ -42,6 +45,7 @@ class BaseEvaluator:
         self.model.fit(x, y)
         return self
 
+    @abstractmethod
     def estimate(self, x_eval: Any) -> Dict[str, Any]:
         """
         Abstract method to estimate the model's performance on the given data.
@@ -56,8 +60,7 @@ class BaseEvaluator:
         scores : dict
             A dictionary containing the evaluation scores.
         """
-        print("Please implement the 'estimate' method to estimate " + str(x_eval))
-        return {}
+        raise NotImplementedError
 
     def _get_scorer_names(self) -> List[str]:
         """
