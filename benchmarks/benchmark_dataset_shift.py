@@ -8,7 +8,9 @@ import pandas as pd
 from sklearn.base import clone
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, f1_score
+from sklearn.impute import SimpleImputer
 from sklearn.model_selection import StratifiedKFold, cross_validate
+from sklearn.pipeline import make_pipeline
 from sklearn.naive_bayes import GaussianNB
 
 from skeval.evaluators.agreement import AgreementEvaluator
@@ -19,7 +21,7 @@ from skeval.evaluators.shap import ShapEvaluator
 
 
 SEED = 42
-LABEL = "Evadiu"
+LABEL = "Alzheimer"
 DATA_DIR = Path(__file__).resolve().parents[1] / "skeval" / "datasets"
 SCORERS = {
     "accuracy": accuracy_score,
@@ -30,8 +32,8 @@ SCORERS = {
 
 
 def load_cohorts() -> Tuple[pd.DataFrame, pd.Series, pd.DataFrame, pd.Series]:
-    source = pd.read_csv(DATA_DIR / "school-dropout-2008_preprossed.csv")
-    target = pd.read_csv(DATA_DIR / "school-dropout-2014_preprossed.csv")
+    source = pd.read_csv(DATA_DIR / "geriatria-controle-alzheimerLabel.csv")
+    target = pd.read_csv(DATA_DIR / "neurologia-controle-alzheimerLabel.csv")
 
     source_features = [column for column in source.columns if column != LABEL]
     target_features = [column for column in target.columns if column != LABEL]
@@ -43,7 +45,7 @@ def load_cohorts() -> Tuple[pd.DataFrame, pd.Series, pd.DataFrame, pd.Series]:
     x_target = target.loc[:, source_features]
     y_target = target[LABEL]
     if set(y_source.unique()) != {0, 1} or set(y_target.unique()) != {0, 1}:
-        raise ValueError("The dropout label must be binary and encoded as 0/1.")
+        raise ValueError("The Alzheimer label must be binary and encoded as 0/1.")
 
     return x_source, y_source, x_target, y_target
 
@@ -57,15 +59,18 @@ def score_predictions(y_true: Any, y_pred: Any) -> Dict[str, float]:
 
 def main() -> None:
     np.random.seed(SEED)
-    x_source, y_source, x_target, y_target = load_cohorts()
+    x_source_raw, y_source, x_target_raw, y_target = load_cohorts()
+    imputer = SimpleImputer(strategy="median")
+    x_source = imputer.fit_transform(x_source_raw)
+    x_target = imputer.transform(x_target_raw)
     model = RandomForestClassifier(
         n_estimators=100, min_samples_leaf=2, random_state=SEED, n_jobs=1
     )
 
     cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=SEED)
     cv_scores = cross_validate(
-        clone(model),
-        x_source,
+        make_pipeline(SimpleImputer(strategy="median"), clone(model)),
+        x_source_raw,
         y_source,
         cv=cv,
         scoring={"accuracy": "accuracy", "f1_macro": "f1_macro"},
@@ -152,9 +157,9 @@ def main() -> None:
             }
         )
 
-    print("Temporal cohort shift: school dropout, train=2008, target=2014")
+    print("Cross-domain shift: Alzheimer, train=geriatrics, target=neurology")
     print(
-        "Samples: {} -> {}; dropout prevalence: {:.3f} -> {:.3f}".format(
+        "Samples: {} -> {}; Alzheimer prevalence: {:.3f} -> {:.3f}".format(
             len(y_source),
             len(y_target),
             float(y_source.mean()),
