@@ -110,13 +110,15 @@ different patient populations. The positive-label rate is approximately 72%
 in Geriatrics and 54% in Neurology, making this a practical example of
 population shift (`Silva & Veloso, 2022 <silva-veloso-2022_>`_).
 
-The script compares all five implemented evaluators with source-domain
-cross-validation and labeled target performance. Missing feature values are
-imputed using medians fitted on the source cohort only. Target labels are used
-only to report real scores and absolute estimation errors; they are not passed
-to the evaluators. The benchmark uses fixed random seeds and makes no network
-requests. Results are illustrative: the cohorts are small and the estimates
-are heuristic, not replacements for evaluation against eventual target labels.
+The script uses the preprocessed Alzheimer cohorts from the Geriatrics
+and Neurology departments. It trains on the Geriatrics cohort and
+estimates performance on the Neurology cohort, evaluating the methods
+under a cross-domain distribution shift. It compares all five
+implemented evaluators with source-domain cross-validation and labeled
+target performance. Target labels are used only to report the real
+scores and absolute estimation errors; they are not passed to the
+evaluators. The benchmark uses fixed random seeds and makes no network
+requests.
 
 Dependencies
 ------------

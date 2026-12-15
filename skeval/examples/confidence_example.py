@@ -5,7 +5,6 @@ import pandas as pd
 from sklearn.metrics import accuracy_score, f1_score
 from sklearn.impute import KNNImputer
 from sklearn.pipeline import make_pipeline
-from sklearn.ensemble import RandomForestClassifier
 from xgboost import XGBClassifier
 
 from skeval.evaluators.confidence import ConfidenceThresholdEvaluator
