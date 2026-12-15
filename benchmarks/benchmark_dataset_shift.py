@@ -1,17 +1,20 @@
 # Authors: The scikit-autoeval developers
 # SPDX-License-Identifier: BSD-3-Clause
-from pathlib import Path
-from typing import Any, Dict, Tuple
 
+import argparse
+import math
+from pathlib import Path
+from typing import List, Tuple
+
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from sklearn.base import clone
-from sklearn.ensemble import RandomForestClassifier
+from sklearn.impute import KNNImputer
 from sklearn.metrics import accuracy_score, f1_score
-from sklearn.impute import SimpleImputer
-from sklearn.model_selection import StratifiedKFold, cross_validate
+from sklearn.model_selection import cross_validate
 from sklearn.pipeline import make_pipeline
-from sklearn.naive_bayes import GaussianNB
+from xgboost import XGBClassifier
 
 from skeval.evaluators.agreement import AgreementEvaluator
 from skeval.evaluators.confidence import ConfidenceThresholdEvaluator
@@ -29,6 +32,14 @@ SCORERS = {
         y_true, y_pred, average="macro", zero_division=0
     ),
 }
+COLORS = {
+    "Cross-validation": "#6c757d",
+    "ConfidenceThresholdEvaluator": "#d62728",
+    "RegressionEvaluator": "#1f77b4",
+    "RegressionNoiseEvaluator": "#ff7f0e",
+    "AgreementEvaluator": "#9467bd",
+    "ShapEvaluator": "#2ca02c",
+}
 
 
 def load_cohorts() -> Tuple[pd.DataFrame, pd.Series, pd.DataFrame, pd.Series]:
@@ -38,144 +49,164 @@ def load_cohorts() -> Tuple[pd.DataFrame, pd.Series, pd.DataFrame, pd.Series]:
     source_features = [column for column in source.columns if column != LABEL]
     target_features = [column for column in target.columns if column != LABEL]
     if set(source_features) != set(target_features):
-        raise ValueError("The 2008 and 2014 cohorts must have the same features.")
+        raise ValueError("The source and target cohorts must have the same features.")
 
-    x_source = source.loc[:, source_features]
-    y_source = source[LABEL]
-    x_target = target.loc[:, source_features]
-    y_target = target[LABEL]
-    if set(y_source.unique()) != {0, 1} or set(y_target.unique()) != {0, 1}:
-        raise ValueError("The Alzheimer label must be binary and encoded as 0/1.")
-
-    return x_source, y_source, x_target, y_target
+    return (
+        source.loc[:, source_features],
+        source[LABEL],
+        target.loc[:, source_features],
+        target[LABEL],
+    )
 
 
-def score_predictions(y_true: Any, y_pred: Any) -> Dict[str, float]:
-    return {
-        name: float(scorer(y_true, y_pred))
-        for name, scorer in SCORERS.items()
-    }
-
-
-def main() -> None:
+def evaluate_methods() -> List[Tuple[str, float, str]]:
     np.random.seed(SEED)
     x_source_raw, y_source, x_target_raw, y_target = load_cohorts()
-    imputer = SimpleImputer(strategy="median")
-    x_source = imputer.fit_transform(x_source_raw)
-    x_target = imputer.transform(x_target_raw)
-    model = RandomForestClassifier(
-        n_estimators=100, min_samples_leaf=2, random_state=SEED, n_jobs=1
+
+    model = make_pipeline(
+        KNNImputer(n_neighbors=5),
+        XGBClassifier(random_state=SEED),
     )
 
-    cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=SEED)
     cv_scores = cross_validate(
-        make_pipeline(SimpleImputer(strategy="median"), clone(model)),
+        clone(model),
         x_source_raw,
         y_source,
-        cv=cv,
-        scoring={"accuracy": "accuracy", "f1_macro": "f1_macro"},
+        cv=5,
+        scoring={"f1_macro": "f1_macro"},
         n_jobs=1,
     )
-    source_cv = {
-        metric: float(np.mean(cv_scores["test_" + metric]))
-        for metric in SCORERS
-    }
+    cv_f1 = float(np.mean(cv_scores["test_f1_macro"]))
+
+    reference_model = clone(model).fit(x_source_raw, y_source)
+    target_f1 = SCORERS["f1_macro"](
+        y_target, reference_model.predict(x_target_raw)
+    )
+    results = [
+        ("Cross-validation", abs(cv_f1 - target_f1)),
+    ]
 
     methods = [
         (
-            "confidence",
-            ConfidenceThresholdEvaluator(
-                model=clone(model), scorer=SCORERS
-            ),
-            (x_source, y_source),
+            "ConfidenceThresholdEvaluator",
+            ConfidenceThresholdEvaluator(model=clone(model), scorer=SCORERS),
+            (x_source_raw, y_source),
             {},
-            {"threshold": 0.65},
+            {"threshold": 0.80, "limit_to_top_class": True},
         ),
         (
-            "agreement",
+            "RegressionEvaluator",
+            RegressionEvaluator(model=clone(model), scorer=SCORERS),
+            ([x_source_raw], [y_source]),
+            {"n_splits": 100},
+            {},
+        ),
+        (
+            "RegressionNoiseEvaluator",
+            RegressionNoiseEvaluator(model=clone(model), scorer=SCORERS),
+            ([x_source_raw], [y_source]),
+            {
+                "n_splits": 5,
+                "noise_cfg": {"start": 80, "end": 100, "step": 5},
+            },
+            {},
+        ),
+        (
+            "AgreementEvaluator",
             AgreementEvaluator(
                 model=clone(model),
-                sec_model=GaussianNB(),
+                sec_model=clone(model),
                 scorer=SCORERS,
             ),
-            (x_source, y_source),
+            (x_source_raw, y_source),
             {},
             {},
         ),
         (
-            "regression",
-            RegressionEvaluator(
-                model=clone(model),
-                scorer=SCORERS,
-            ),
-            ([x_source], [y_source]),
-            {},
-            {},
-        ),
-        (
-            "regression_noise",
-            RegressionNoiseEvaluator(
-                model=clone(model),
-                scorer=SCORERS,
-            ),
-            ([x_source], [y_source]),
-            {"noise_cfg": {"start": 10, "end": 90, "step": 40}},
-            {},
-        ),
-        (
-            "shap",
+            "ShapEvaluator",
             ShapEvaluator(
                 model=clone(model),
                 scorer=SCORERS,
+                inner_clf=XGBClassifier(random_state=SEED),
             ),
-            (x_source, y_source),
+            (x_source_raw, y_source),
             {},
-            {"n_pred": 30},
+            {"n_pred": 79},
         ),
     ]
 
-    rows = []
     for name, evaluator, fit_args, fit_kwargs, estimate_kwargs in methods:
         evaluator.fit(*fit_args, **fit_kwargs)
-        estimated = evaluator.estimate(x_target, **estimate_kwargs)
-        target_scores = score_predictions(
-            y_target, evaluator.model.predict(x_target)
-        )
-        rows.append(
-            {
-                "technique": name,
-                "estimated_accuracy": estimated["accuracy"],
-                "target_accuracy": target_scores["accuracy"],
-                "accuracy_abs_error": abs(
-                    estimated["accuracy"] - target_scores["accuracy"]
-                ),
-                "estimated_f1_macro": estimated["f1_macro"],
-                "target_f1_macro": target_scores["f1_macro"],
-                "f1_macro_abs_error": abs(
-                    estimated["f1_macro"] - target_scores["f1_macro"]
-                ),
-            }
+        estimated = evaluator.estimate(x_target_raw, **estimate_kwargs)
+        results.append(
+            (name, abs(float(estimated["f1_macro"]) - target_f1))
         )
 
-    print("Cross-domain shift: Alzheimer, train=geriatrics, target=neurology")
-    print(
-        "Samples: {} -> {}; Alzheimer prevalence: {:.3f} -> {:.3f}".format(
-            len(y_source),
-            len(y_target),
-            float(y_source.mean()),
-            float(y_target.mean()),
-        )
+    return [(name, error, COLORS[name]) for name, error in results]
+
+
+def create_plot(results: List[Tuple[str, float, str]], output_path: Path) -> None:
+    fig, ax = plt.subplots(figsize=(15.48, 7.69))
+    bars = ax.bar(
+        range(len(results)),
+        [value for _, value, _ in results],
+        color=[color for _, _, color in results],
+        width=0.72,
     )
-    print(
-        "Source 5-fold CV: accuracy={:.3f}, macro-F1={:.3f}".format(
-            source_cv["accuracy"], source_cv["f1_macro"]
+
+    for bar, (_, value, _) in zip(bars, results):
+        ax.text(
+            bar.get_x() + bar.get_width() / 2,
+            value + 0.02,
+            f"{value:.3f}",
+            ha="center",
+            va="bottom",
+            fontsize=16,
         )
+
+    ax.set_ylabel("Absolute error (F1 Macro)", fontsize=20)
+    upper_limit = max(
+        0.25,
+        math.ceil((max(value for _, value, _ in results) + 0.15) / 0.05) * 0.05,
     )
-    print(
-        pd.DataFrame(rows).to_string(
-            index=False, float_format=lambda value: "{:.3f}".format(value)
-        )
+    ax.set_ylim(0, upper_limit)
+    ax.set_yticks(
+        [round(step * 0.05, 2) for step in range(int(upper_limit / 0.05) + 1)]
     )
+    ax.set_xticks([])
+    ax.yaxis.grid(True, linestyle="--", alpha=0.6)
+    ax.set_axisbelow(True)
+
+    legend_order = [0, 1, 2, 3, 4, 5]
+    ax.legend(
+        [bars[index] for index in legend_order],
+        [results[index][0] for index in legend_order],
+        loc="upper right",
+        ncol=3,
+        fontsize=17,
+        frameon=True,
+    )
+
+    fig.subplots_adjust(left=0.063, right=0.993, top=0.974, bottom=0.033)
+    fig.savefig(output_path, dpi=100)
+    plt.close(fig)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="Run the evaluators and plot their F1 Macro absolute errors."
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("f1_macro-plot.png"),
+        help="Output image path (default: f1_macro-plot.png).",
+    )
+    args = parser.parse_args()
+    results = evaluate_methods()
+    create_plot(results, args.output)
+    for name, error, _ in results:
+        print(f"{name}: {error:.3f}")
 
 
 if __name__ == "__main__":
