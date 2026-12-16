@@ -2,11 +2,13 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
 import unittest
+from unittest.mock import patch
 from sklearn.datasets import load_iris, load_breast_cancer, make_classification
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, f1_score
 from sklearn.exceptions import NotFittedError
+from sklearn.model_selection import train_test_split
 
 from skeval.evaluators.regression import RegressionEvaluator
 
@@ -72,6 +74,31 @@ class TestRegressionBasedEvaluator(unittest.TestCase):
         self.assertEqual(
             feats.shape, (1, 4)
         )  # mean_conf, std_conf, mean_entropy, std_entropy
+
+    def test_random_state_controls_splits_and_default_meta_regressor(self):
+        evaluator = RegressionEvaluator(
+            model=LogisticRegression(max_iter=2000),
+            scorer=accuracy_score,
+            random_state=17,
+        )
+
+        self.assertEqual(evaluator.meta_regressor.random_state, 17)
+        with patch(
+            "skeval.evaluators.regression.train_test_split",
+            wraps=train_test_split,
+        ) as split_mock:
+            evaluator.fit([self.X_list[0]], [self.y_list[0]], n_splits=2)
+
+        split_seeds = [
+            call.kwargs["random_state"] for call in split_mock.call_args_list
+        ]
+        self.assertEqual(split_seeds, [17, 18])
+
+    def test_default_random_state_preserves_existing_seed(self):
+        evaluator = RegressionEvaluator(model=LogisticRegression(max_iter=2000))
+
+        self.assertEqual(evaluator.random_state, 42)
+        self.assertEqual(evaluator.meta_regressor.random_state, 42)
 
 
 if __name__ == "__main__":

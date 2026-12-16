@@ -33,6 +33,8 @@ class RegressionEvaluator(BaseEvaluator):
     meta_regressor : object, default=None
         A regression model implementing `fit` and `predict`. If None, a
         `RandomForestRegressor` with 500 trees is used for each scorer.
+    random_state : int, default=42
+        Seed used for randomized dataset splits and the default meta-regressor.
     scorer : callable or dict of str -> callable, default=accuracy_score
         The performance metric(s) to estimate. If a dictionary is provided, a
         separate meta-regressor will be trained to estimate each metric.
@@ -139,10 +141,12 @@ class RegressionEvaluator(BaseEvaluator):
         ] = accuracy_score,
         verbose: bool = False,
         meta_regressor: Optional[Any] = None,
+        random_state: int = 42,
     ) -> None:
         super().__init__(model=model, scorer=scorer, verbose=verbose)
+        self.random_state = random_state
         self.meta_regressor = meta_regressor or RandomForestRegressor(
-            n_estimators=500, random_state=42
+            n_estimators=500, random_state=self.random_state
         )
         self.meta_regressors_: Dict[str, Any] = {}
 
@@ -295,7 +299,7 @@ class RegressionEvaluator(BaseEvaluator):
             x_i,
             y_i,
             test_size=0.33,
-            random_state=42 + split,
+            random_state=self.random_state + split,
             stratify=stratify_y,
         )
         est.fit(x_train, y_train)

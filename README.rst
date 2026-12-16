@@ -100,7 +100,7 @@ Run the minimal benchmark from the repository root:
 
 .. code-block:: bash
 
-   python -m benchmarks.benchmark_dataset_shift
+   python -m benchmarks.benchmark_dataset_shift --runs 30
 
 The benchmark follows the cross-department setup reported by Silva and Veloso
 (2022): it trains on the Universidade Federal de Minas Gerais (UFMG) Geriatrics
@@ -117,8 +117,13 @@ under a cross-domain distribution shift. It compares all five
 implemented evaluators with source-domain cross-validation and labeled
 target performance. Target labels are used only to report the real
 scores and absolute estimation errors; they are not passed to the
-evaluators. The benchmark uses fixed random seeds and makes no network
-requests.
+evaluators. The benchmark runs the stochastic evaluators 30 times by
+default; use ``--runs`` to choose another count (at least two). The
+base model and target reference retain seed 42, while the stochastic
+evaluators use reproducible seeds beginning at 42 and increasing by run.
+The benchmark reports run-wise errors and mean/sample standard deviation
+for stochastic evaluators; deterministic methods are reported once.
+It makes no network requests.
 
 Dependencies
 ------------

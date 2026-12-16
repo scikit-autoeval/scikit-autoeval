@@ -2,12 +2,15 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
 import unittest
+from unittest.mock import patch
 import pandas as pd
+from numpy.random import default_rng
 from sklearn.datasets import load_iris, load_breast_cancer
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, f1_score
 from sklearn.exceptions import NotFittedError
+from sklearn.model_selection import train_test_split
 
 # Assuming the RegressionNoiseEvaluator is in this path,
 # which inherits from RegressionEvaluator
@@ -134,6 +137,32 @@ class TestRegressionNoiseEvaluator(unittest.TestCase):
         with self.assertRaises(ValueError):
             noise_cfg["step"] = 0
             evaluator.fit(self.X_list, self.y_list, noise_cfg=noise_cfg)
+
+    def test_random_state_controls_inherited_split_and_noise_rng(self):
+        evaluator = RegressionNoiseEvaluator(
+            model=LogisticRegression(max_iter=2000),
+            scorer=accuracy_score,
+            random_state=17,
+        )
+
+        self.assertEqual(evaluator.meta_regressor.random_state, 17)
+        with patch(
+            "skeval.evaluators.regression_noise.train_test_split",
+            wraps=train_test_split,
+        ) as split_mock, patch(
+            "skeval.evaluators.regression_noise.np.random.default_rng",
+            wraps=default_rng,
+        ) as rng_mock:
+            evaluator.fit(
+                [self.X_iris_df],
+                [self.y_iris],
+                n_splits=1,
+                noise_cfg={"start": 10, "end": 10, "step": 1},
+            )
+
+        self.assertEqual(split_mock.call_args.kwargs["random_state"], 17)
+        rng_seeds = [call.args[0] for call in rng_mock.call_args_list]
+        self.assertIn(27, rng_seeds)
 
 
 if __name__ == "__main__":

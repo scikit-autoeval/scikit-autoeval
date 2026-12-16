@@ -34,6 +34,9 @@ class RegressionNoiseEvaluator(RegressionEvaluator):
     scorer : callable or dict of str -> callable, default=accuracy_score
         The performance metric(s) to estimate. If a dictionary is provided, a
         separate meta-regressor will be trained to estimate each metric.
+    random_state : int, default=42
+        Seed used for randomized dataset splits, noise permutations, and the
+        default meta-regressor inherited from `RegressionEvaluator`.
     verbose : bool, default=False
         If True, prints informational messages during the training of the
         meta-regressors and during estimation.
@@ -215,7 +218,7 @@ class RegressionNoiseEvaluator(RegressionEvaluator):
             train_data[0],
             train_data[1],
             test_size=0.33,
-            random_state=42 + split,
+            random_state=self.random_state + split,
             stratify=stratify_y,
         )
 
@@ -250,7 +253,7 @@ class RegressionNoiseEvaluator(RegressionEvaluator):
         x_noisy = x_holdout.iloc[:n_noisy].copy()
         x_clean = x_holdout.iloc[n_noisy:].copy()
 
-        rng = np.random.default_rng(42 + cfg["noise_p"] + split)
+        rng = np.random.default_rng(self.random_state + cfg["noise_p"] + split)
 
         for col in x_holdout.columns:
             x_noisy[col] = rng.permutation(x_noisy[col].values)
