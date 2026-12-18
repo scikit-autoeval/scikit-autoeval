@@ -145,9 +145,11 @@ class RegressionEvaluator(BaseEvaluator):
     ) -> None:
         super().__init__(model=model, scorer=scorer, verbose=verbose)
         self.random_state = random_state
-        self.meta_regressor = meta_regressor or RandomForestRegressor(
-            n_estimators=500, random_state=self.random_state
-        )
+        if meta_regressor is None:
+            meta_regressor = RandomForestRegressor(
+                n_estimators=500, random_state=self.random_state
+            )
+        self.meta_regressor = meta_regressor
         self.meta_regressors_: Dict[str, Any] = {}
 
     def fit(

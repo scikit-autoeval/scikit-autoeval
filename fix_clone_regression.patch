@@ -1,0 +1,19 @@
+diff --git a/skeval/evaluators/regression.py b/skeval/evaluators/regression.py
+index 5d8ee66..de2c2ce 100644
+--- a/skeval/evaluators/regression.py
++++ b/skeval/evaluators/regression.py
+@@ -145,9 +145,11 @@ class RegressionEvaluator(BaseEvaluator):
+     ) -> None:
+         super().__init__(model=model, scorer=scorer, verbose=verbose)
+         self.random_state = random_state
+-        self.meta_regressor = meta_regressor or RandomForestRegressor(
+-            n_estimators=500, random_state=self.random_state
+-        )
++        if meta_regressor is None:
++            meta_regressor = RandomForestRegressor(
++                n_estimators=500, random_state=self.random_state
++            )
++        self.meta_regressor = meta_regressor
+         self.meta_regressors_: Dict[str, Any] = {}
+ 
+     def fit(
