@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
 import argparse
+import csv
 import math
 from dataclasses import dataclass
 from pathlib import Path
@@ -16,13 +17,6 @@ from sklearn.metrics import accuracy_score, f1_score
 from sklearn.model_selection import cross_validate
 from sklearn.pipeline import make_pipeline
 from xgboost import XGBClassifier
-
-from skeval.evaluators.agreement import AgreementEvaluator
-from skeval.evaluators.confidence import ConfidenceThresholdEvaluator
-from skeval.evaluators.regression import RegressionEvaluator
-from skeval.evaluators.regression_noise import RegressionNoiseEvaluator
-from skeval.evaluators.shap import ShapEvaluator
-
 
 SEED = 42
 LABEL = "Alzheimer"
@@ -75,6 +69,9 @@ def evaluate_deterministic_methods(
     target_f1: float,
     model: Any,
 ) -> Dict[str, float]:
+    from skeval.evaluators.agreement import AgreementEvaluator
+    from skeval.evaluators.confidence import ConfidenceThresholdEvaluator
+
     cv_scores = cross_validate(
         clone(model),
         x_source_raw,
@@ -119,6 +116,10 @@ def evaluate_stochastic_methods(
     model: Any,
     random_state: int,
 ) -> Dict[str, float]:
+    from skeval.evaluators.regression import RegressionEvaluator
+    from skeval.evaluators.regression_noise import RegressionNoiseEvaluator
+    from skeval.evaluators.shap import ShapEvaluator
+
     regression_evaluator = RegressionEvaluator(
         model=clone(model),
         scorer=SCORERS,
@@ -243,10 +244,10 @@ def create_plot(results: List[MethodSummary], output_path: Path, n_runs: int) ->
             label,
             ha="center",
             va="bottom",
-            fontsize=16,
+            fontsize=20,
         )
 
-    ax.set_ylabel("Absolute error (F1 Macro)", fontsize=20)
+    ax.set_ylabel("Absolute error (F1 Macro)", fontsize=24)
     upper_limit = max(
         0.25,
         math.ceil(
@@ -262,8 +263,10 @@ def create_plot(results: List[MethodSummary], output_path: Path, n_runs: int) ->
     ax.set_title(
         "Stochastic methods: mean ± sample SD; "
         f"deterministic methods shown once (stochastic n={n_runs})",
-        fontsize=14,
+        fontsize=18,
+        pad=24,
     )
+    ax.tick_params(axis="y", labelsize=18)
     ax.yaxis.grid(True, linestyle="--", alpha=0.6)
     ax.set_axisbelow(True)
 
@@ -271,14 +274,17 @@ def create_plot(results: List[MethodSummary], output_path: Path, n_runs: int) ->
     ax.legend(
         [bars[index] for index in legend_order],
         [results[index].name for index in legend_order],
-        loc="upper right",
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.10),
         ncol=3,
-        fontsize=17,
+        fontsize=20,
         frameon=True,
+        columnspacing=1.8,
+        handletextpad=0.8,
     )
 
-    fig.subplots_adjust(left=0.063, right=0.993, top=0.93, bottom=0.033)
-    fig.savefig(output_path, dpi=100)
+    fig.subplots_adjust(left=0.09, right=0.985, top=0.86, bottom=0.24)
+    fig.savefig(output_path, dpi=100, bbox_inches="tight", pad_inches=0.12)
     plt.close(fig)
 
 
@@ -292,6 +298,52 @@ def parse_run_count(value: str) -> int:
             "At least two runs are required to calculate sample standard deviation."
         )
     return n_runs
+
+
+def save_results(results: List[MethodSummary], output_path: Path) -> None:
+    with output_path.open("w", newline="", encoding="utf-8") as output_file:
+        writer = csv.DictWriter(
+            output_file,
+            fieldnames=["name", "mean", "std"],
+        )
+        writer.writeheader()
+        for result in results:
+            writer.writerow(
+                {
+                    "name": result.name,
+                    "mean": result.mean,
+                    "std": "" if result.std is None else result.std,
+                }
+            )
+
+
+def load_results(input_path: Path) -> List[MethodSummary]:
+    with input_path.open(newline="", encoding="utf-8") as input_file:
+        reader = csv.DictReader(input_file)
+        if reader.fieldnames != ["name", "mean", "std"]:
+            raise argparse.ArgumentTypeError(
+                "Results CSV must contain name, mean and std columns."
+            )
+
+        results = []
+        for row in reader:
+            name = row["name"]
+            if name not in COLORS:
+                raise argparse.ArgumentTypeError(
+                    f"Unknown benchmark method in results CSV: {name}"
+                )
+            std_text = row["std"].strip()
+            results.append(
+                MethodSummary(
+                    name=name,
+                    mean=float(row["mean"]),
+                    std=None if not std_text else float(std_text),
+                    color=COLORS[name],
+                )
+            )
+    if not results:
+        raise argparse.ArgumentTypeError("Results CSV contains no benchmark results.")
+    return results
 
 
 def main() -> None:
@@ -310,9 +362,37 @@ def main() -> None:
         default=Path("f1_macro-plot.png"),
         help="Output image path (default: f1_macro-plot.png).",
     )
+    parser.add_argument(
+        "--save-csv",
+        type=Path,
+        help="Save benchmark summaries to CSV (default: no CSV file).",
+    )
+    parser.add_argument(
+        "--from-csv",
+        type=Path,
+        help="Generate only the plot from a previous benchmark CSV.",
+    )
     args = parser.parse_args()
+
+    if args.from_csv:
+        results = load_results(args.from_csv)
+        n_runs = args.runs
+        create_plot(results, args.output, n_runs)
+        print(f"Generated plot from {args.from_csv}: {args.output}")
+        for result in results:
+            if result.std is None:
+                print(f"{result.name}: {result.mean:.3f} (single deterministic run)")
+            else:
+                print(
+                    f"{result.name}: mean={result.mean:.3f}, "
+                    f"sample_std={result.std:.3f}"
+                )
+        return
+
     results, run_errors = run_repeated_benchmark(args.runs)
     create_plot(results, args.output, args.runs)
+    if args.save_csv:
+        save_results(results, args.save_csv)
 
     print("Individual stochastic-run absolute errors (seed = 42 + run index):")
     print("run\tseed\t" + "\t".join(run_errors))
