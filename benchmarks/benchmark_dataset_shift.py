@@ -15,6 +15,7 @@ from sklearn.base import clone
 from sklearn.impute import KNNImputer
 from sklearn.metrics import accuracy_score, f1_score
 from sklearn.model_selection import cross_validate
+from sklearn.naive_bayes import GaussianNB
 from sklearn.pipeline import make_pipeline
 from xgboost import XGBClassifier
 
@@ -97,7 +98,7 @@ def evaluate_deterministic_methods(
 
     agreement_evaluator = AgreementEvaluator(
         model=clone(model),
-        sec_model=clone(model),
+        sec_model=make_pipeline(KNNImputer(n_neighbors=5), GaussianNB()),
         scorer=SCORERS,
     )
     agreement_evaluator.fit(x_source_raw, y_source)

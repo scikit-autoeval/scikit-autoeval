@@ -2,7 +2,7 @@
 name = "scikit-autoeval"
 version = "1.2.0"
 description = "Open-source AutoEval library for automatic evaluation of supervised machine learning models."
-readme = "README.md"
+readme = "README.rst"
 requires-python = ">=3.8"
 
 authors = [

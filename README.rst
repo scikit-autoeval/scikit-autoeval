@@ -125,6 +125,9 @@ The benchmark reports run-wise errors and mean/sample standard deviation
 for stochastic evaluators; deterministic methods are reported once.
 It makes no network requests.
 
+The reported 30-run benchmark was executed with Python 3.13,
+scikit-learn 1.10, XGBoost 3.4.1, and SHAP 0.54.1.
+
 Dependencies
 ------------
 Minimum versions (see ``pyproject.toml`` for full list):
