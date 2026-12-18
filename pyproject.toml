@@ -1,6 +1,6 @@
 [project]
 name = "scikit-autoeval"
-version = "1.2.0"
+version = "1.2.1"
 description = "Open-source AutoEval library for automatic evaluation of supervised machine learning models."
 readme = "README.rst"
 requires-python = ">=3.8"
@@ -68,3 +68,6 @@ warn_unused_configs = true
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+
+[tool.setuptools.package-data]
+skeval = ["datasets/*.csv"]
